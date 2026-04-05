@@ -1,0 +1,84 @@
+# Phase 1: E2B Quick Validation
+# 목적: 파이프라인 검증, 데이터 포맷 확인, 기본 성능 체크
+# 예상: ~2시간, ~$7 (RunPod H100)
+
+model:
+  name: "google/gemma-4-e2b-it"
+  torch_dtype: "bfloat16"
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "bfloat16"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  # Gemma 4 bug: PEFT can't handle Gemma4ClippableLinear in vision/audio encoders
+  exclude_modules:
+    - "vision_tower"
+    - "multi_modal_projector"
+    - "audio_tower"
+
+training:
+  output_dir: "./outputs/phase1-e2b-quick"
+  num_train_epochs: 1
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.05
+  max_seq_length: 2048
+  packing: false  # multi-format 데이터셋에서는 packing=False 권장
+  gradient_checkpointing: true
+  bf16: true
+  tf32: true
+  optim: "paged_adamw_8bit"
+  dataloader_num_workers: 4
+  logging_steps: 10
+  save_steps: 200
+  save_total_limit: 3
+  seed: 42
+
+datasets:
+  - name: "heegyu/open-korean-instructions"
+    split: "train"
+    max_samples: 20000
+    format: "usr_bot"
+  - name: "beomi/KoAlpaca-v1.1a"
+    split: "train"
+    max_samples: 10000
+    format: "instruction_output"
+  - name: "maywell/korean_textbooks"
+    split: "train"
+    max_samples: 10000
+    format: "body_answer"
+  - name: "MrBananaHuman/kor_soap_opera"
+    split: "train"
+    max_samples: 5000
+    format: "conversation"
+  - name: "heegyu/namuwiki-extracted"
+    split: "train"
+    max_samples: 5000
+    format: "title_text"
+
+# Phase 1 Go/No-Go 체크리스트:
+# 1. Loss가 수렴하는가? (마지막 100 steps에서 감소 추세)
+# 2. 6개 테스트 프롬프트에 한국어로 응답하는가?
+# 3. 데이터 포맷 변환 오류 0건인가?
+# 4. OOM 없이 완료되는가?
+go_no_go:
+  loss_trend_window: 100
+  require_korean_response: true
+  max_format_errors: 0
+  require_no_oom: true
