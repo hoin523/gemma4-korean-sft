@@ -1,0 +1,36 @@
+# 환경 설정 (토큰 포함)
+.env
+
+# 학습 출력물
+outputs/
+*.pt
+*.bin
+*.safetensors
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# 테스트/캐시
+.pytest_cache/
+.cache/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# HuggingFace 캐시 (RunPod에서 용량 큼)
+# 필요 시 주석 해제
+# ~/.cache/huggingface/
