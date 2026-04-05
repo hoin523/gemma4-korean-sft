@@ -70,3 +70,9 @@ datasets:
     split: "train"
     max_samples: 50000
     format: "title_text"
+
+go_no_go:
+  loss_trend_window: 100
+  require_korean_response: true
+  max_format_errors: 0
+  require_no_oom: true

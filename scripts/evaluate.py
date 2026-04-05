@@ -8,8 +8,10 @@
 """
 
 import argparse
+import gc
 import json
 import logging
+import re
 from pathlib import Path
 
 import torch
@@ -44,23 +46,36 @@ def load_model_for_eval(model_path: str):
     return model, tokenizer
 
 
-def generate_response(model, tokenizer, prompt: str, max_new_tokens: int = 256) -> str:
+def generate_response(
+    model, tokenizer, prompt: str, max_new_tokens: int = 256, greedy: bool = False
+) -> str:
     """단일 프롬프트에 대한 응답 생성"""
     messages = [{"role": "user", "content": prompt}]
     text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tokenizer(text, return_tensors="pt").to(model.device)
 
+    gen_kwargs = dict(max_new_tokens=max_new_tokens)
+    if greedy:
+        gen_kwargs["do_sample"] = False
+    else:
+        gen_kwargs.update(do_sample=True, temperature=0.7, top_p=0.9)
+
     with torch.no_grad():
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=max_new_tokens,
-            do_sample=True,
-            temperature=0.7,
-            top_p=0.9,
-        )
+        outputs = model.generate(**inputs, **gen_kwargs)
 
     response = tokenizer.decode(outputs[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
     return response.strip()
+
+
+# A/B/C/D 답 추출 정규식
+_ANSWER_PATTERN = re.compile(r"[ABCD]")
+
+
+def extract_answer(response: str) -> str:
+    """응답에서 A/B/C/D 답 추출. '정답: B', 'The answer is C' 등 처리."""
+    text = response.strip().upper()
+    match = _ANSWER_PATTERN.search(text)
+    return match.group(0) if match else ""
 
 
 def run_sanity_check(model, tokenizer, model_name: str) -> dict:
@@ -119,8 +134,8 @@ def run_kmmlu_eval(model, tokenizer, model_name: str, num_samples: int = 100) ->
         choices_text = "\n".join(f"{chr(65+i)}) {c}" for i, c in enumerate(choices))
         prompt = f"다음 문제의 정답을 A, B, C, D 중 하나로 답하세요.\n\n{question}\n\n{choices_text}\n\n정답:"
 
-        response = generate_response(model, tokenizer, prompt, max_new_tokens=5)
-        predicted = response.strip().upper()[:1]
+        response = generate_response(model, tokenizer, prompt, max_new_tokens=5, greedy=True)
+        predicted = extract_answer(response)
 
         expected = chr(65 + answer_idx) if isinstance(answer_idx, int) else str(answer_idx).upper()[:1]
 
@@ -170,8 +185,8 @@ def run_haerae_eval(model, tokenizer, model_name: str, num_samples: int = 100) -
         choices_text = "\n".join(f"{chr(65+i)}) {c}" for i, c in enumerate(choices))
         prompt = f"다음 문제의 정답을 선택하세요.\n\n{question}\n\n{choices_text}\n\n정답:"
 
-        response = generate_response(model, tokenizer, prompt, max_new_tokens=5)
-        predicted = response.strip().upper()[:1]
+        response = generate_response(model, tokenizer, prompt, max_new_tokens=5, greedy=True)
+        predicted = extract_answer(response)
 
         expected = chr(65 + answer_idx) if isinstance(answer_idx, int) else str(answer_idx).upper()[:1]
 
@@ -213,7 +228,8 @@ def main():
 
     # 기본 모델 비교 (선택)
     if args.base:
-        del sft_model  # 메모리 해제
+        del sft_model, sft_tokenizer
+        gc.collect()
         torch.cuda.empty_cache()
 
         base_model, base_tokenizer = load_model_for_eval(args.base)

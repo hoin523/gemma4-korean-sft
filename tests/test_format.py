@@ -39,6 +39,21 @@ class TestUsrBotFormat:
         result = format_to_chat(row, "usr_bot")
         assert len(result["messages"]) == 2
 
+    def test_multi_turn(self):
+        row = {"text": "<usr> 질문1 <bot> 답변1 <usr> 질문2 <bot> 답변2"}
+        result = format_to_chat(row, "usr_bot")
+        assert len(result["messages"]) == 4
+        assert result["messages"][0]["role"] == "user"
+        assert result["messages"][1]["role"] == "assistant"
+        assert result["messages"][2]["role"] == "user"
+        assert result["messages"][3]["role"] == "assistant"
+
+    def test_trailing_user_trimmed(self):
+        row = {"text": "<usr> 질문1 <bot> 답변1 <usr> 질문2"}
+        result = format_to_chat(row, "usr_bot")
+        assert len(result["messages"]) == 2
+        assert result["messages"][-1]["role"] == "assistant"
+
 
 class TestInstructionOutputFormat:
     """instruction / output 형식 (KoAlpaca)"""

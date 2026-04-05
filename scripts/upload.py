@@ -67,11 +67,11 @@ def upload_model(
         # LoRA 어댑터만 업로드
         logger.info(f"LoRA 어댑터 업로드: {hub_model_id}")
         api = HfApi()
+        api.create_repo(hub_model_id, repo_type="model", private=private, exist_ok=True)
         api.upload_folder(
             folder_path=model_path,
             repo_id=hub_model_id,
             repo_type="model",
-            private=private,
         )
 
     logger.info(f"업로드 완료: https://huggingface.co/{hub_model_id}")

@@ -89,9 +89,10 @@ def filter_dataset(
     filtered = dataset.select(filtered_indices)
     removed = original_count - len(filtered)
 
+    pct = (removed / original_count * 100) if original_count > 0 else 0.0
     logger.info(
         f"필터링 결과: {original_count} -> {len(filtered)} "
-        f"({removed}건 제거, {removed/original_count*100:.1f}%)"
+        f"({removed}건 제거, {pct:.1f}%)"
     )
 
     return filtered

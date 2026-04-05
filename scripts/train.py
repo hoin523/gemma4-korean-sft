@@ -8,6 +8,7 @@ Gemma 4 Korean SFT 메인 학습 스크립트.
 
 import argparse
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -48,6 +49,16 @@ def load_config(config_path: str) -> dict:
 
     if not config["datasets"]:
         raise ValueError("설정 파일에 최소 1개의 데이터셋이 필요합니다.")
+
+    # 데이터셋 format 값 검증
+    from scripts.data_utils import FORMAT_MAP
+    for ds_cfg in config["datasets"]:
+        fmt = ds_cfg.get("format", "")
+        if fmt not in FORMAT_MAP:
+            raise ValueError(
+                f"데이터셋 '{ds_cfg.get('name', '?')}'의 format '{fmt}'이 유효하지 않습니다. "
+                f"지원 포맷: {list(FORMAT_MAP.keys())}"
+            )
 
     return config
 
@@ -135,7 +146,10 @@ def train(config: dict, resume: bool = False):
     if resume:
         # 가장 최근 checkpoint 찾기
         output_path = Path(output_dir)
-        checkpoints = sorted(output_path.glob("checkpoint-*"), key=lambda p: p.stat().st_mtime)
+        def _checkpoint_num(p):
+            m = re.search(r"checkpoint-(\d+)", p.name)
+            return int(m.group(1)) if m else 0
+        checkpoints = sorted(output_path.glob("checkpoint-*"), key=_checkpoint_num)
         if checkpoints:
             resume_from = str(checkpoints[-1])
             logger.info(f"체크포인트에서 재개: {resume_from}")

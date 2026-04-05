@@ -22,21 +22,37 @@ FORMAT_MAP = {
 
 
 def _convert_usr_bot(row: dict) -> list[dict]:
-    """<usr> / <bot> 태그 형식 (open-korean-instructions)"""
+    """<usr> / <bot> 태그 형식 (open-korean-instructions), 멀티턴 지원"""
     text = row.get("text", "") or row.get("output", "")
     if not text:
         return []
 
     messages = []
+    # <usr>와 <bot> 태그로 멀티턴 분리
     parts = text.split("<bot>")
-    if len(parts) >= 2:
-        user_part = parts[0].replace("<usr>", "").strip()
-        bot_part = parts[1].strip()
-        if user_part and bot_part:
-            messages = [
-                {"role": "user", "content": user_part},
-                {"role": "assistant", "content": bot_part},
-            ]
+    for i, part in enumerate(parts):
+        if i == 0:
+            # 첫 파트: <usr> 태그 제거 후 user 메시지
+            user_text = part.replace("<usr>", "").strip()
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
+        else:
+            # <bot> 이후: <usr>로 다시 분리하여 bot/user 쌍 추출
+            sub_parts = part.split("<usr>")
+            bot_text = sub_parts[0].strip()
+            if bot_text:
+                messages.append({"role": "assistant", "content": bot_text})
+            if len(sub_parts) > 1:
+                user_text = sub_parts[1].strip()
+                if user_text:
+                    messages.append({"role": "user", "content": user_text})
+
+    # 최소 user + assistant 쌍이 있어야 유효
+    if len(messages) < 2:
+        return []
+    # 마지막이 user로 끝나면 불완전한 턴 제거
+    if messages[-1]["role"] == "user":
+        messages = messages[:-1]
     return messages
 
 

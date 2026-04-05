@@ -33,6 +33,15 @@ def load_config(config_path: str) -> dict:
     if not config["datasets"]:
         raise ValueError("설정 파일에 최소 1개의 데이터셋이 필요합니다.")
 
+    # 데이터셋 format 값 검증
+    valid_formats = {"usr_bot", "instruction_output", "prompt_answer", "body_answer", "conversation", "title_text"}
+    for ds_cfg in config["datasets"]:
+        fmt = ds_cfg.get("format", "")
+        if fmt not in valid_formats:
+            raise ValueError(
+                f"데이터셋 '{ds_cfg.get('name', '?')}'의 format '{fmt}'이 유효하지 않습니다."
+            )
+
     return config
 
 
@@ -96,6 +105,15 @@ class TestLoadConfig:
             "datasets": [{"name": "test/ds", "format": "usr_bot"}],
         })
         with pytest.raises(ValueError, match="model.name"):
+            load_config(config)
+
+    def test_invalid_format(self):
+        config = _write_config({
+            "model": {"name": "test-model"},
+            "training": {"output_dir": "/tmp/test"},
+            "datasets": [{"name": "test/ds", "format": "user_bot"}],  # 오타: user_bot -> usr_bot
+        })
+        with pytest.raises(ValueError, match="유효하지 않습니다"):
             load_config(config)
 
     def test_nonexistent_file(self):

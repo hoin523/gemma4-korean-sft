@@ -7,9 +7,15 @@ echo "============================================"
 echo "Gemma 4 Korean SFT - RunPod 환경 설정"
 echo "============================================"
 
+# root 권한 확인
+if [ "$(id -u)" -ne 0 ]; then
+    echo "경고: root 권한이 아닙니다. apt-get 명령이 실패할 수 있습니다."
+    echo "  sudo bash setup_runpod.sh 로 실행하세요."
+fi
+
 # 1. 시스템 패키지 업데이트
 echo "[1/6] 시스템 패키지 업데이트..."
-apt-get update -qq && apt-get install -y -qq git wget > /dev/null 2>&1
+apt-get update -qq && apt-get install -y -qq git wget 2>&1 | tail -3
 
 # 2. pip 업그레이드
 echo "[2/6] pip 업그레이드..."
@@ -26,7 +32,9 @@ pip install flash-attn --no-build-isolation 2>&1 | tail -3
 # 5. HuggingFace 토큰 설정
 echo "[5/6] HuggingFace 토큰 설정..."
 if [ -f .env ]; then
-    export $(grep -v '^#' .env | xargs)
+    set -a
+    source .env
+    set +a
 fi
 
 if [ -z "$HF_TOKEN" ]; then
